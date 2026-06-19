@@ -1,0 +1,152 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model MediationRoom {
+  id             String              @id @default(uuid())
+  name           String
+  location       String
+  capacity       Int
+  facilities     String
+  status         String              @default("active")
+  description    String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  cycleRules     CycleRule[]
+  availableSlots AvailableSlot[]
+  applications   ScheduleApplication[]
+}
+
+model CycleRule {
+  id             String          @id @default(uuid())
+  name           String
+  roomId         String
+  weeklySchedule String
+  effectiveFrom  DateTime
+  effectiveTo    DateTime?
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+
+  room           MediationRoom   @relation(fields: [roomId], references: [id])
+  generatedSlots AvailableSlot[]
+}
+
+model AvailableSlot {
+  id            String              @id @default(uuid())
+  roomId        String
+  date          DateTime
+  startTime     String
+  endTime       String
+  status        String              @default("available")
+  generatedFrom String?
+  createdAt     DateTime            @default(now())
+
+  room          MediationRoom       @relation(fields: [roomId], references: [id])
+  generatedBy   CycleRule?          @relation(fields: [generatedFrom], references: [id])
+  application   ScheduleApplication?
+}
+
+model ApprovalRoute {
+  id          String              @id @default(uuid())
+  name        String
+  description String?
+  conditions  String
+  isDefault   Boolean             @default(false)
+  isActive    Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+
+  branches    ApprovalBranch[]
+  applications ScheduleApplication[]
+}
+
+model ApprovalBranch {
+  id        String              @id @default(uuid())
+  routeId   String
+  name      String
+  conditions String
+  steps     String
+  createdAt DateTime            @default(now())
+
+  route       ApprovalRoute         @relation(fields: [routeId], references: [id])
+  applications ScheduleApplication[]
+}
+
+model ScheduleApplication {
+  id               String              @id @default(uuid())
+  caseNumber       String
+  caseType         String
+  caseName         String
+  amount           Decimal?
+  applicantId      String
+  applicantName    String
+  department       String
+  slotId           String              @unique
+  roomId           String
+  date             DateTime
+  startTime        String
+  endTime          String
+  participants     String
+  remarks          String?
+  status           String              @default("pending")
+  currentStep      Int                 @default(0)
+  approvalRouteId  String?
+  approvalBranchId String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  room            MediationRoom    @relation(fields: [roomId], references: [id])
+  slot            AvailableSlot    @relation(fields: [slotId], references: [id])
+  approvalRoute   ApprovalRoute?   @relation(fields: [approvalRouteId], references: [id])
+  approvalBranch  ApprovalBranch?  @relation(fields: [approvalBranchId], references: [id])
+  approvalRecords ApprovalRecord[]
+  caseInfo        CaseInfo?        @relation(fields: [caseNumber], references: [caseNumber])
+}
+
+model ApprovalRecord {
+  id            String              @id @default(uuid())
+  applicationId String
+  stepOrder     Int
+  stepName      String
+  approverId    String
+  approverName  String
+  action        String
+  opinion       String?
+  createdAt     DateTime            @default(now())
+
+  application   ScheduleApplication @relation(fields: [applicationId], references: [id])
+}
+
+model CaseInfo {
+  id         String              @id @default(uuid())
+  caseNumber String              @unique
+  caseType   String
+  caseName   String
+  amount     Decimal?
+  plaintiff  String
+  defendant  String
+  judge      String?
+  status     String
+  createdAt  DateTime            @default(now())
+
+  applications ScheduleApplication[]
+}
+
+model User {
+  id         String  @id @default(uuid())
+  username   String  @unique
+  password   String
+  name       String
+  role       String
+  department String?
+  isActive   Boolean @default(true)
+  createdAt  DateTime @default(now())
+}
